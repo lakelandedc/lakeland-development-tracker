@@ -126,7 +126,7 @@ def lookup(parcel_ids):
             z += f", BFE {bfe:g} ft)" if bfe not in (None, -9999) else ")"
         flood.append(z)
 
-    hist = [f"{v['DISTRICT']} district" for v in vals["hist_dist"] if v.get("DISTRICT")]
+    hist = [f"{v['DISTRICT'].title()} district" for v in vals["hist_dist"] if v.get("DISTRICT")]
     hist += [f"Historic property ({v['STATUS']})" if v.get("STATUS") else "Historic property" for v in vals["hist_prop"]]
 
     return {
@@ -134,7 +134,7 @@ def lookup(parcel_ids):
         "gis_zoning": j(f"{v['LABEL']} {v['DESIGNATIO']}".strip() for v in vals["zoning"]) or "Not mapped",
         "gis_context": j(v["CONTEXT"] for v in vals["context"]) or "Not mapped",
         "gis_future_land_use": j(f"{v['LABEL']} {v['DESIGNATIO']}".strip() for v in vals["flu"]) or "Not mapped",
-        "gis_flood_zone": j(flood) or "Not mapped",
+        "gis_flood_zone": j(flood) or "Outside mapped flood hazard areas",
         "gis_historic": j(hist) or "None",
         "gis_cra": j(v["CRA_NAME"] for v in vals["cra"]) or "None",
         "gis_opportunity_zone": ("Yes (tract " + j(v["GEOID10"] for v in vals["oz"]) + ")") if vals["oz"] else "No",
