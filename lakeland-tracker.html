@@ -473,6 +473,20 @@ const FACT_FIELDS = [
   ['fact_approvals', 'Approvals', 'more'], ['fact_live_local', 'Live Local option', 'more'],
   ['fact_incentives', 'Incentives', 'more']
 ];
+// City GIS facts, refreshed monthly by .github/workflows/gis-refresh.yml (never typed by hand).
+const GIS_FIELDS = [
+  ['gis_zoning', 'Zoning'], ['gis_context', 'Zoning context'], ['gis_future_land_use', 'Future land use'],
+  ['gis_acres', 'Parcel area'], ['gis_flood_zone', 'Flood zone'], ['gis_historic', 'Historic'],
+  ['gis_cra', 'CRA'], ['gis_opportunity_zone', 'Opportunity Zone']
+];
+function gisBlock(p) {
+  const items = (p.gis || []).filter(([, v]) => hasValue(v));
+  if (!items.length || !hasValue(p.gisChecked)) return '';
+  const when = new Date(p.gisChecked + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return `<div class="popup-sources" style="margin-top:8px"><strong>City of Lakeland GIS</strong> (checked ${esc(when)})</div>`
+    + `<ul class="popup-facts">${items.map(([k, v]) => `<li><strong>${k}:</strong> ${esc(v)}</li>`).join('')}</ul>`
+    + `<div class="popup-sources">Mapped data, not a legal determination. Confirm with the City before relying on it.</div>`;
+}
 function hasValue(v) { return v != null && String(v).trim() && !/^(n\/?a|-+)$/i.test(String(v).trim()); }
 // Escape text for HTML.
 function esc(v) {
@@ -498,7 +512,7 @@ function factList(p) {
   const items = p.facts.filter(([, v]) => hasValue(v));
   const main = items.filter(f => !f[2]), more = items.filter(f => f[2]);
   if (!items.length) return '';
-  const srcs = sourceLinks(p.factSources);
+  const srcs = sourceLinks(p.factSources) + gisBlock(p);
   return (main.length ? `<ul class="popup-facts">${li(main)}</ul>` : '')
     + (more.length || srcs ? `<details class="popup-more"><summary>More site details</summary>${more.length ? `<ul class="popup-facts">${li(more)}</ul>` : ''}${srcs}</details>` : '');
 }
@@ -970,6 +984,7 @@ if (SHEET_CSV_URL) {
           construction: r.construction, investment: r.investment, units: r.units, jobs: r.jobs, sqft: r.sqft, source: r.source, photo: r.photo,
           owner: r.owner, ownership: r.ownership, currentUse: r.current_use,
           facts: FACT_FIELDS.map(([col, label, more]) => [label, r[col], more]), factSources: r.fact_sources,
+          gis: GIS_FIELDS.map(([col, label]) => [label, r[col]]), gisChecked: r.gis_checked,
           lotPhotos: String(r.lot_photos || '').split('|').map(s => s.trim()).filter(Boolean)
         }));
       init(rows);
