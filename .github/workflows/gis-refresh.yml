@@ -1,0 +1,54 @@
+name: City GIS check
+
+# Runs on the 1st of each month (8:17am ET) and any time from the Actions tab.
+on:
+  schedule:
+    - cron: "17 13 1 * *"
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Save changed GIS values to the tracker (check after reviewing the report)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pull City GIS data for opportunity sites
+        id: gis
+        run: python3 scripts/gis_refresh.py ${{ inputs.apply && '--apply' || '' }}
+
+      - name: Save to tracker
+        run: |
+          if git diff --quiet -- lakeland-projects.csv; then
+            echo "Nothing to save."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add lakeland-projects.csv
+          git commit -m "City GIS check $(date +%F)"
+          git push
+
+      - name: Open a review issue if anything changed or failed
+        if: steps.gis.outputs.changed == 'true' && !inputs.apply || steps.gis.outputs.errors == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="City GIS check $(date +%F): needs review"
+          gh issue create --title "$title" --body-file gis-report.md
+
+      - name: Report summary
+        if: always()
+        run: cat gis-report.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Fail the run if a layer or site could not be checked
+        if: steps.gis.outputs.errors == 'true'
+        run: exit 1
